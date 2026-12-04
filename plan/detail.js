@@ -15,9 +15,9 @@ async function loadDetail() {
   try {
     const data = await fetchJSON(tmdbUrl("movie/" + id));
     setState(detail, "done", "");
-    const movie = toMovie(data);   // #3 영화 객체 모양(title, poster, rating, overview 등)
-    document.title = movie.title;  // 브라우저 탭 제목
-    // 포스터가 없으면 대체 표지(제목 첫 글자)
+  const movie = toMovie(data);
+    document.title = movie.title;
+
     let poster = `<div class="poster-fallback">${escapeHTML(movie.title[0])}</div>`;
     if (movie.poster !== null) {
       poster = `<img class="poster" src="${posterUrl(movie.poster, "w342")}" alt="${escapeHTML(movie.title)} 포스터">`;
@@ -28,6 +28,33 @@ async function loadDetail() {
         <h1>${escapeHTML(movie.title)}</h1>
       </div>`;
     // TODO 필수 4: 목록에 없던 정보 2개 이상을 여기에(장르, 상영시간 등). 응답 data의 genres, runtime, tagline 등을 씁니다
+    // 필수 4: 목록에 없던 정보 2개(장르 genres, 상영시간 runtime)
+    let genres = "정보 없음";
+    if (data.genres && data.genres.length > 0) {
+      genres = data.genres.map(g => g.name).join(", ");
+    }
+
+    let runtime = "정보 없음";
+    if (data.runtime > 0) {
+      runtime = data.runtime + "분";
+    }
+
+    const date = movie.year || "개봉일 미정";
+    let rating = "평점 없음";
+    if (movie.rating > 0) {
+      rating = movie.rating.toFixed(1);
+    }
+    const overview = movie.overview || "줄거리 정보가 없습니다.";
+
+    detail.innerHTML = `
+      ${poster}
+      <div class="info">
+        <h1>${escapeHTML(movie.title)}</h1>
+        <p class="meta">${escapeHTML(date)}, ${rating}</p>
+        <p class="meta">장르 ${escapeHTML(genres)}</p>
+        <p class="meta">상영시간 ${runtime}</p>
+        <p>${escapeHTML(overview)}</p>
+      </div>`;
   } catch (err) {
     setState(detail, "error", "영화 정보를 불러오지 못했습니다(" + err.message + ")");
   }

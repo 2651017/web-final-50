@@ -3,6 +3,10 @@
    수업 밖 문법: 없음(있으면 그 줄 위에 // 출처: 주석)
    생성형 AI 사용 기록: 없음 / 있으면 README.md의 생성형 AI 사용 내역에 */
 
+let movies = [];
+
+const liked = loadLiked();
+
 // board.js : 상영 중 목록 불러오기(기본형)
 async function loadNowPlaying() {
   const board = document.getElementById("board");
@@ -10,7 +14,9 @@ async function loadNowPlaying() {
   try {
     const data = await fetchJSON(tmdbUrl("movie/now_playing", { region: "KR" }));
     setState(board, "done", "");
-    renderCards(data.results.map(toMovie));   // 0건이면 #3의 빈 결과 문구
+
+    movies = data.results.map(toMovie);
+    refresh();
   } catch (err) {
     setState(board, "error", "목록을 불러오지 못했습니다(" + err.message + ")");
   }
@@ -20,38 +26,129 @@ loadNowPlaying();
 // TODO 필수 1: 이 renderCards를 #3의 renderCards로 바꾸기(평점 배지, 대체 표지, ♥ 버튼. 맨 아래 바꿔야 하는 4 곳)
 // renderCards : 영화 배열 ⇒ 보드에 간단한 카드를 그림(반환값 없음). #3의 renderCards로 바꿀 자리입니다
 function renderCards(list) {
-  const board = document.getElementById("board");
-  let html = "";
+  const board = document.querySelector(".board");
+  board.innerHTML = "";
   for (const m of list) {
-    // 포스터가 없으면 대체 표지(제목 첫 글자)
-    let poster = `<div class="poster-fallback">${escapeHTML(m.title[0])}</div>`;
-    if (m.poster !== null) {
-      poster = `<img class="poster" src="${posterUrl(m.poster, "w342")}" alt="${escapeHTML(m.title)} 포스터">`;
+    const card = document.createElement("article");
+    card.className = "card";
+    if (m.rating >= 8) {
+      card.classList.add("hot");
     }
-    // 평가가 하나도 없는 영화(평점 0)는 숫자 대신 "평점 없음"
+
+    card.setAttribute("data-type", m.type);
+    card.setAttribute("data-id", m.id);
+
+    let rank = "";
+    if (m.type === "boxoffice") {
+      rank = `<span class = "rank">${m.rank}</span>`;
+    }
+    let poster = `<img class="poster" src="${posterUrl(m.poster, "w342")}" alt="${escapeHTML(m.title)} 포스터">`;
+    if (m.poster === null) {
+      card.classList.add("no-poster");
+      poster = `<div class="poster-fallback">${escapeHTML(m.title[0])}</div>`;
+    }
+    let heart = "like";
+    if (liked.includes(m.id)) {
+      heart = "like liked"
+    }
     let rating = "평점 없음";
     if (m.rating > 0) {
       rating = m.rating.toFixed(1);
     }
-    // 카드 전체가 상세로 가는 링크(detail.html?id=영화번호).
-    // ♥ 버튼은 이 링크 안에 넣지 말고, #3처럼 <article> 카드와 location.href로 바꾼 뒤에 넣습니다
-    html += `
-      <a class="card" href="detail.html?id=${m.id}">
-        ${poster}
-        <span class="badge">${rating}</span>
-        <h2>${escapeHTML(m.title)}</h2>
-        <p class="year">${m.year || "개봉일 미정"}</p>
-      </a>`;
+    card.innerHTML = `
+  ${poster}
+  <span class="badge">${rating}</span>
+  <div class="info">
+    <h3>${escapeHTML(m.title)}</h3>
+    <p class="year">${m.year || "개봉일 미정"}</p>
+    <button class="${heart}" type="button">♥</button>
+  </div>`;
+    board.appendChild(card);
   }
-  board.innerHTML = html;
+  document.getElementById("count").textContent = list.length + "편";
+  document.getElementById("likeCount").textContent = liked.length;
   if (list.length === 0) {
     setState(board, "empty", "조건에 맞는 영화가 없습니다.");
   }
 }
 
+
+// sortBy : 영화 배열, 키 이름, 내림차순 여부 ⇒ 정렬한 새 배열(원본은 그대로)
+function sortBy(list, key, desc) {
+  const copy = [...list];
+  copy.sort((a, b) => {
+    if (typeof a[key] === "string") return a[key].localeCompare(b[key]);
+    return a[key] - b[key];
+  });
+  if (desc) copy.reverse();
+  return copy;
+}
+
+// getView : 없음 ⇒ 검색어로 거른 뒤 선택 상자 기준으로 정렬한 새 배열
+function getView() {
+  const key = document.getElementById("sort").value;
+  return sortBy(movies, key, key !== "title");
+}
+
+// refresh : 없음 ⇒ 지금 조건으로 다시 그리기(반환값 없음)
+function refresh() {
+  renderCards(getView());
+}
+
+document.getElementById("sort").addEventListener("change", refresh);
+
+
+// load search : 검색어 ⇒ search/movie로 다시 불러와 movies를 바꿈(필수 2)
+async function loadSearch(keyword) {
+  const board = document.getElementById("board");
+  setState(board, "loading", "검색 결과를 불러오는 중입니다.");
+  try {
+    const data = await fetchJSON(tmdbUrl("search/movie", { query: keyword }));
+    setState(board, "done", "");
+    movies = data.results.map(toMovie);
+    refresh();
+  } catch (err) {
+    setState(board, "error", "검색결과를 불러오지 못했습니다(" + err.message + ")");
+  }
+}
+
 // TODO 필수 2: 검색창에서 Enter를 치면 tmdbUrl("search/movie", { query: 검색어 })로 다시 불러와 그리기
-// TODO 필수 3: #2의 sortBy와 #3의 getView로 정렬 2가지 이상(검색 결과에도 적용)
+document.getElementById("q").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const keyword = e.target.value.trim();
+  if (keyword === "") {
+    loadNowPlaying();
+  } else {
+    loadSearch(keyword);
+  }
+});
+
+//보드 하나에만 등록
+document.querySelector(".board").addEventListener("click", (e) => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  const id = Number(card.getAttribute("data-id"));
+  if (e.target.closest(".like")) {
+    const i = liked.indexOf(id);
+    if (i === -1) {
+      liked.push(id);
+    } else {
+      liked.splice(i, 1);
+    }
+    saveLiked(liked);
+    refresh();
+    return;
+  }
+
+  location.href = "detail.html?id=" + id;
+});
+
 // TODO 필수 5: #3의 찜(보드 클릭 리스너 하나)을 loadLiked, saveLiked와 영화 id로 옮기고 찜 모두 지우기 버튼
+document.getElementById("clearLiked").addEventListener("click", () => {
+  liked.splice(0, liked.length);
+  saveLiked(liked);
+  refresh()
+});
 
 /* 과제 #3 코드를 재사용할 때, 바꿔야 하는 4 곳(STARTER.md 7절과 같음)
    1. 데이터: movies 대신 data.results.map(toMovie)로 만든 배열
