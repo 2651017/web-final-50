@@ -1,0 +1,5 @@
+const KEYS = {
+    TMDB_KEY: "7e4b10670ffe532b775a7bca56fbdfad",
+    KOBIS_KEY: "16f3153996a51c2075074e24ce87365a",
+    FOOD_KEY: "e0da5dc376174867acf5"
+};
