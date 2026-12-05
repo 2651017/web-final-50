@@ -39,7 +39,7 @@ function renderBoxOffice(movies) {
   if (movies.length === 0) {
     setState(list, "empty", "어제 박스오피스 자료가 없습니다.");
   }
-  // TODO 필수 6: TMDB 영화 포스터 매칭을 만들어 여기서 부르기(파일 끝의 4단계 주석)
+  matchPosters(movies);
 }
 
 // formatNumber : 숫자(글자도 됨) ⇒ 천 단위 쉼표 글자(#2, #3과 같음)
@@ -60,6 +60,34 @@ function changeText(m) {
     return "▼ " + (-n);
   }
   return "-";
+}
+
+// findPoster : 박스오피스 영화 한 편 ⇒ TMDB 포스터 경로(못 찾으면 null)
+async function findPoster(m) {
+  try {
+    const data = await fetchJSON(tmdbUrl("search/movie", { query: m.movieNm }));
+    for (const r of data.results) {
+      const date = r.release_date || "";
+      if (date.slice(0, 4) === m.openDt.slice(0, 4)) {
+        return r.poster_path || null;
+      }
+    }
+    return null;
+  } catch (err) {
+    return null;
+  }
+}
+// matchPosters : 박스오피스 배열 ⇒ 영화마다 포스터를 찾아 표지 칸에 넣음(반환값 없음)
+async function matchPosters(movies) {
+  const boxes = document.querySelectorAll(".bo-poster");
+  let i = 0;
+  for (const m of movies) {
+    const path = await findPoster(m);
+    if (path !== null) {
+      boxes[i].innerHTML = `<img class="poster" src="${posterUrl(path, "w342")}" alt="${escapeHTML(m.movieNm)} 포스터">`;
+    }
+    i++;
+  }
 }
 
 /* TMDB 영화 포스터 매칭(필수 6, 여러분이 만듭니다): 영화마다 4단계
