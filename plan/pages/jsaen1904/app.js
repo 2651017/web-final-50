@@ -12,19 +12,20 @@ async function loadPlusOne() {
     setState(result, "error", "이 폴더의 keys.js에 DATA_GO_KR_KEY가 없습니다");
     return;
   }
-  setState(result, "loading", "불러오는 중입니다.");
+  setState(result, "loading", "레시피를 불러오는 중입니다.");
+  const url = "http://openapi.foodsafetykorea.go.kr/api/" + key + "/COOKRCP01/JSON/1/5"
   try {
-    // 1. 주소 조립: 키는 위의 key를 넣고(공공데이터포털은 Encoding 키 그대로), 입력값은 encodeURIComponent로 감쌉니다.
-    //    예(공공데이터포털 TourAPI 대전 관광지, 요청 값은 활용가이드 최신판에서 확인):
-    //    const url = "https://apis.data.go.kr/B551011/KorService2/areaBasedList2?serviceKey=" + key +
-    //      "&MobileOS=ETC&MobileApp=Web&_type=json&numOfRows=10&pageNo=1&areaCode=3";
-    // 2. 불러오기: const data = await fetchJSON(url);  (XML만 주는 API는 fetchXML(url, "item"))
-    // 3. 응답 경로 찾기: console.log(data)로 펼쳐 보며 화면에 쓸 값의 경로를 찾습니다(예: data.response.body.items.item).
-    // 4. 화면에 넣기: setState(result, "done", "") 뒤 값을 result에 넣습니다(HTML로 넣을 때는 escapeHTML).
-    //    0건이면 setState(result, "empty", "찾은 결과가 없습니다.")
-    setState(result, "empty", "아직 만들지 않았습니다(app.js의 4단계 주석을 따라 채웁니다).");   // 다 만들면 이 줄을 지움
+    const data = await fetchJSON(url);
+    const items = data.response.body.items.item;
+    if (!items || items.length === 0) {
+      setState(result, "empty", "찾은 레시피가 없습니다.");
+      return;
+    }
+    setState(result, "done", "");
+    result.innerHTML = "<ul>" + items.map(s => `<li>${escapeHTML(s.title)}</li>`).join("") + "</ul>";
+    //setState(result, "empty", "아직 만들지 않았습니다(app.js의 4단계 주석을 따라 채웁니다).");   // 다 만들면 이 줄을 지움
   } catch (err) {
-    setState(result, "error", "불러오지 못했습니다(" + err.message + ")");
+    setState(result, "error", "레시피를 불러오지 못했습니다(" + err.message + ")");
   }
 }
 loadPlusOne();
