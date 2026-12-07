@@ -5,27 +5,118 @@
    생성형 AI 사용 기록: 없음 / 있으면 내 사이트 README.md의 생성형 AI 사용 내역에 */
 
 // app.js : 키가 필요한 API를 불러와 결과 칸에 넣기(4단계). 주석을 따라 여러분이 채웁니다
+
+
 async function loadPlusOne() {
   const result = document.getElementById("result");
-  const key = getKey("DATA_GO_KR_KEY");   // 내 폴더 keys.js의 키(내 API의 키 이름으로 바꿈. 대문자와 밑줄, _KEY로 끝냄)
+  const input = document.getElementById("q");
+
+  const key = getKey("DATA_GO_KR_KEY");
+
   if (key === "") {
-    setState(result, "error", "이 폴더의 keys.js에 DATA_GO_KR_KEY가 없습니다");
+    setState(result, "error", "API 키가 없습니다.");
     return;
   }
-  setState(result, "loading", "레시피를 불러오는 중입니다.");
-  const url = "https://openapi.foodsafetykorea.go.kr/api/" + KEYS + "/COOKRCP01/JSON/1/5"
+
+  const foodName = input.value.trim();
+
+  if (foodName === "") {
+    setState(result, "error", "검색할 음식 이름을 입력해주세요.");
+    input.focus();
+    return;
+  }
+
+  setState(result, "loading", "맛있는 레시피를 찾고 있습니다!");
+
+ const url =
+  "https://openapi.foodsafetykorea.go.kr/api/" +
+  key +
+  "/COOKRCP01/JSON/1/100/RCP_NM=" +
+  encodeURIComponent(foodName);
+
   try {
     const data = await fetchJSON(url);
-    const items = data.response.body.items.item;
-    if (!items || items.length === 0) {
-      setState(result, "empty", "찾은 레시피가 없습니다.");
+
+    const apiData = data.COOKRCP01;
+
+    if (!apiData || !apiData.row) {
+      setState(result, "empty", "검색 결과가 없습니다. 다른 음식 이름을 검색해보세요.");
       return;
     }
+
+    const items = apiData.row;
+
+    if (items.length === 0) {
+      setState(result, "empty", "검색 결과가 없습니다. 다른 음식 이름을 검색해보세요.");
+      return;
+    }
+
     setState(result, "done", "");
-    result.innerHTML = "<ul>" + items.map(s => `<li>${escapeHTML(s.title)}</li>`).join("") + "</ul>";
-    //setState(result, "empty", "아직 만들지 않았습니다(app.js의 4단계 주석을 따라 채웁니다).");   // 다 만들면 이 줄을 지움
+
+    result.innerHTML = `
+      <h2>'${escapeHTML(foodName)}' 검색 결과</h2>
+      <p class="count">총 ${items.length}개의 레시피를 찾았습니다.</p>
+
+      <div class="recipe-list">
+        ${items.map(item => `
+          <article class="recipe-card">
+
+            <h2>${escapeHTML(item.RCP_NM || "이름 없는 레시피")}</h2>
+
+            ${item.ATT_FILE_NO_MK ? `
+              <img
+                src="${escapeHTML(item.ATT_FILE_NO_MK)}"
+                alt="${escapeHTML(item.RCP_NM)}"
+                class="recipe-image"
+              >
+            ` : ""}
+
+            <div class="recipe-info">
+              <p><strong>종류</strong> : ${escapeHTML(item.RCP_PAT2 || "정보 없음")}</p>
+              <p><strong>조리 방법</strong> : ${escapeHTML(item.RCP_WAY2 || "정보 없음")}</p>
+              <p><strong>칼로리</strong> : ${escapeHTML(item.INFO_ENG || "정보 없음")} kcal</p>
+            </div>
+
+            <h3>재료</h3>
+            <p class="ingredients">
+              ${escapeHTML(item.RCP_PARTS_DTLS || "재료 정보가 없습니다.")}
+            </p>
+
+            <h3>조리 방법</h3>
+
+            <div class="steps">
+              ${Array.from({ length: 20 }, (_, i) => {
+                const number = String(i + 1).padStart(2, "0");
+                const manual = item["MANUAL" + number];
+                const image = item["MANUAL_IMG" + number];
+
+                if (!manual) return "";
+
+                return `
+                  <div class="step">
+                    <p><strong>${i + 1}단계</strong></p>
+                    <p>${escapeHTML(manual)}</p>
+                    ${image ? `
+                      <img src="${escapeHTML(image)}" alt="${i + 1}단계 조리 사진">
+                    ` : ""}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+
+          </article>
+        `).join("")}
+      </div>
+    `;
+
   } catch (err) {
-    setState(result, "error", "레시피를 불러오지 못했습니다(" + err.message + ")");
+    setState(result, "error", "레시피를 불러오지 못했습니다. " + err.message);
   }
 }
- loadPlusOne();
+document.getElementById("searchBtn").addEventListener("click", loadPlusOne);
+document.getElementById("q").addEventListener("keydown", function(event) {
+  if (event.key === "Enter") {
+    loadPlusOne();
+  }
+});
+
