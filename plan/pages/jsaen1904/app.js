@@ -13,7 +13,7 @@ async function loadPlusOne() {
     return;
   }
   setState(result, "loading", "레시피를 불러오는 중입니다.");
-  const url = "http://openapi.foodsafetykorea.go.kr/api/" + key + "/COOKRCP01/JSON/1/5"
+  const url = "https://openapi.foodsafetykorea.go.kr/api/" + KEYS + "/COOKRCP01/JSON/1/5"
   try {
     const data = await fetchJSON(url);
     const items = data.response.body.items.item;
@@ -28,4 +28,4 @@ async function loadPlusOne() {
     setState(result, "error", "레시피를 불러오지 못했습니다(" + err.message + ")");
   }
 }
-loadPlusOne();
+ loadPlusOne();
