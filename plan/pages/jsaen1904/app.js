@@ -28,11 +28,11 @@ async function loadPlusOne() {
 
   setState(result, "loading", "맛있는 레시피를 찾고 있습니다!");
 
- const url =
-  "https://openapi.foodsafetykorea.go.kr/api/" +
-  key +
-  "/COOKRCP01/JSON/1/100/RCP_NM=" +
-  encodeURIComponent(foodName);
+  const url =
+    "https://openapi.foodsafetykorea.go.kr/api/" +
+    key +
+    "/COOKRCP01/JSON/1/100/RCP_NM=" +
+    encodeURIComponent(foodName);
 
   try {
     const data = await fetchJSON(url);
@@ -66,7 +66,7 @@ async function loadPlusOne() {
             ${item.ATT_FILE_NO_MK ? `
               <img
                 src="${escapeHTML(item.ATT_FILE_NO_MK)}"
-                alt="${escapeHTML(item.RCP_NM)}"
+                alt="${escapeHTML(item.RCP_NM || "음식 사진")}"
                 class="recipe-image"
               >
             ` : ""}
@@ -88,7 +88,6 @@ async function loadPlusOne() {
               ${Array.from({ length: 20 }, (_, i) => {
                 const number = String(i + 1).padStart(2, "0");
                 const manual = item["MANUAL" + number];
-                const image = item["MANUAL_IMG" + number];
 
                 if (!manual) return "";
 
@@ -96,9 +95,6 @@ async function loadPlusOne() {
                   <div class="step">
                     <p><strong>${i + 1}단계</strong></p>
                     <p>${escapeHTML(manual)}</p>
-                    ${image ? `
-                      <img src="${escapeHTML(image)}" alt="${i + 1}단계 조리 사진">
-                    ` : ""}
                   </div>
                 `;
               }).join("")}
@@ -113,10 +109,11 @@ async function loadPlusOne() {
     setState(result, "error", "레시피를 불러오지 못했습니다. " + err.message);
   }
 }
+
 document.getElementById("searchBtn").addEventListener("click", loadPlusOne);
+
 document.getElementById("q").addEventListener("keydown", function(event) {
   if (event.key === "Enter") {
     loadPlusOne();
   }
 });
-
